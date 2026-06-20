@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Platform Yıkmaca - Stack Ball 3D</title>
+    <!-- Tailwind CSS for UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D Graphics -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Poppins', sans-serif;
+            background-color: #000;
+            touch-action: none;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+        }
+        .interactive {
+            pointer-events: auto;
+        }
+        .hidden {
+            display: none !important;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .animate-pulse-fast {
+            animation: pulse 1s infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+
+    <div id="ui-container" class="ui-layer">
+        
+        <!-- HUD -->
+        <div id="hud" class="w-full flex justify-between items-start p-4 hidden">
+            <div class="flex flex-col items-center">
+                <div class="text-white text-xl font-bold drop-shadow-md">Seviye</div>
+                <div id="hud-level" class="text-white text-4xl font-black drop-shadow-lg rounded-full bg-white/20 w-16 h-16 flex items-center justify-center border-2 border-white/50 backdrop-blur-sm">1</div>
+            </div>
+            
+            <div class="flex flex-col items-end">
+                <div class="bg-yellow-500 text-white font-bold px-4 py-1 rounded-full flex items-center gap-2 shadow-lg border border-yellow-300">
+                    <svg class="w-5 h-5 text-yellow-100" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>
+                    <span id="hud-coins">0</span>
+                </div>
+                <div id="hud-score" class="text-white text-2xl font-bold mt-2 drop-shadow-md">Puan: 0</div>
+            </div>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="menu-main" class="absolute inset-0 bg-gradient-to-b from-black/40 to-black/80 flex flex-col items-center justify-center interactive backdrop-blur-sm">
+            <h1 class="text-6xl font-black text-white mb-2 tracking-tighter drop-shadow-[0_5px_5px_rgba(0,0,0,0.8)] text-center">STACK<br><span class="text-blue-400">SMASH</span></h1>
+            <p class="text-gray-300 mb-12 font-semibold tracking-widest">PLATFORM YIKMACA</p>
+            
+            <button id="btn-play" class="animate-pulse-fast bg-gradient-to-r from-blue-500 to-purple-600 text-white text-2xl font-bold py-4 px-12 rounded-full shadow-[0_0_20px_rgba(59,130,246,0.5)] border-2 border-white/20 hover:scale-105 transition-transform mb-6">
+                Ekrana Dokun & Oyna
+            </button>
+            
+            <div class="flex gap-4">
+                <button id="btn-shop" class="bg-white/10 hover:bg-white/20 text-white p-4 rounded-2xl backdrop-blur-md border border-white/10 transition-colors flex flex-col items-center shadow-lg">
+                    <svg class="w-8 h-8 mb-1 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+                    <span class="text-sm font-bold">Mağaza</span>
+                </button>
+                <button id="btn-settings" class="bg-white/10 hover:bg-white/20 text-white p-4 rounded-2xl backdrop-blur-md border border-white/10 transition-colors flex flex-col items-center shadow-lg">
+                    <svg class="w-8 h-8 mb-1 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    <span class="text-sm font-bold">Ayarlar</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Shop Menu -->
+        <div id="menu-shop" class="absolute inset-0 bg-black/95 flex flex-col items-center justify-start interactive hidden p-4 sm:p-8 z-50 backdrop-blur-xl">
+            <div class="prevent-game-start w-full max-w-2xl flex justify-between items-center mb-6 border-b border-white/10 pb-4">
+                <div class="flex items-center gap-4">
+                    <button id="btn-close-shop" class="text-white bg-white/10 p-3 rounded-full hover:bg-white/20 transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <h2 class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500">SKIN MAĞAZASI</h2>
+                </div>
+                <div class="bg-gradient-to-r from-yellow-500 to-yellow-600 text-white font-black text-xl px-4 py-2 rounded-2xl flex items-center gap-2 shadow-lg border border-yellow-400">
+                    <span id="shop-coins">0</span> 
+                    <svg class="w-6 h-6 text-yellow-100" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>
+                </div>
+            </div>
+            
+            <div id="shop-items" class="prevent-game-start w-full max-w-2xl overflow-y-auto flex-1 grid grid-cols-2 md:grid-cols-3 gap-4 pb-10 pr-2"></div>
+        </div>
+
+        <!-- Settings Menu -->
+        <div id="menu-settings" class="absolute inset-0 bg-black/95 flex flex-col items-center justify-start interactive hidden p-4 sm:p-8 z-50 backdrop-blur-xl">
+            <div class="prevent-game-start w-full max-w-md flex justify-start items-center mb-8 border-b border-white/10 pb-4">
+                <button id="btn-close-settings" class="text-white bg-white/10 p-3 rounded-full hover:bg-white/20 mr-4 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <h2 class="text-3xl font-black text-white">Oyun Ayarları</h2>
+            </div>
+            
+            <div class="prevent-game-start w-full max-w-md bg-white/5 border border-white/10 rounded-3xl p-6 space-y-8 shadow-2xl">
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-white text-lg font-bold flex items-center gap-2">
+                            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                            Ses Seviyesi
+                        </span>
+                        <span id="volume-val" class="text-blue-400 font-bold">%100</span>
+                    </div>
+                    <input type="range" id="slider-volume" min="0" max="100" value="100">
+                </div>
+
+                <div class="flex justify-between items-center bg-white/5 p-4 rounded-2xl">
+                    <span class="text-white text-md font-semibold">Ses Efektleri (Aç/Kapat)</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggle-sound" class="sr-only peer" checked>
+                        <div class="w-14 h-7 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-blue-500"></div>
+                    </label>
+                </div>
+                
+                <div class="flex justify-between items-center bg-white/5 p-4 rounded-2xl">
+                    <span class="text-white text-md font-semibold">Göz Kamaştırıcı Gölgeler</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggle-shadows" class="sr-only peer" checked>
+                        <div class="w-14 h-7 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-purple-500"></div>
+                    </label>
+                </div>
+
+                <div class="flex justify-between items-center bg-white/5 p-4 rounded-2xl">
+                    <span class="text-white text-md font-semibold">Parçacık Efektleri</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggle-particles" class="sr-only peer" checked>
+                        <div class="w-14 h-7 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-green-500"></div>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over / Level Complete Menu -->
+        <div id="menu-result" class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center interactive hidden backdrop-blur-md z-40">
+            <h2 id="result-title" class="text-5xl font-black text-red-500 mb-2 drop-shadow-lg">YANDIN!</h2>
+            <div id="result-stats" class="text-white text-xl mb-8 flex gap-6 bg-white/10 px-6 py-3 rounded-2xl border border-white/20">
+                <div class="text-center">
+                    <div class="text-gray-400 text-sm">Puan</div>
+                    <div id="result-score" class="font-bold text-2xl">0</div>
+                </div>
+                <div class="text-center border-l border-white/20 pl-6">
+                    <div class="text-gray-400 text-sm">Kazanılan Altın</div>
+                    <div id="result-earned-coins" class="font-bold text-2xl text-yellow-400">0</div>
+                </div>
+            </div>
+            
+            <button id="btn-continue" class="bg-gradient-to-r from-blue-500 to-blue-700 text-white text-2xl font-bold py-4 px-12 rounded-full shadow-[0_0_20px_rgba(59,130,246,0.6)] border-2 border-white/20 hover:scale-105 transition-transform mb-4">
+                Tekrar Dene
+            </button>
+            <button id="btn-home" class="text-gray-300 hover:text-white font-semibold underline mt-2">
+                Ana Menüye Dön
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        window.onload = function() {
+            
+            const STATE = { MENU: 0, PLAYING: 1, GAMEOVER: 2, LEVEL_COMPLETE: 3, SHOP: 4, SETTINGS: 5 };
+            
+            const GAME = {
+                state: STATE.MENU,
+                level: 1,
+                score: 0,
+                coins: 500, 
+                equippedSkin: 0,
+                isSmashing: false,
+                earnedCoinsThisRound: 0,
+                
+                settings: { sound: true, volume: 1.0, shadows: true, particles: true },
+                colors: {
+                    danger: 0x111111, 
+                    pole: 0x888888,
+                    palettes: [
+                        [0x3b82f6, 0x60a5fa], [0x10b981, 0x34d399], [0xf59e0b, 0xfcd34d],
+                        [0xec4899, 0xf472b6], [0x8b5cf6, 0xa78bfa], [0xef4444, 0xf87171]
+                    ]
+                },
+                physics: { gravity: -30, bounceSpeed: 12, smashSpeed: -25, platformHeight: 0.5, platformGap: 0.1, ballRadius: 0.6 }
+            };
+
+            const SKINS = [
+                { id: 0, name: "Klasik Top", price: 0, color: 0xff0000, metalness: 0.1, roughness: 0.5, emissive: 0x000000, owned: true, tag: "Standart", tagColor: "bg-gray-500" },
+                { id: 1, name: "Neon Mavi", price: 200, color: 0x00ffff, metalness: 0.2, roughness: 0.2, emissive: 0x004444, owned: false, tag: "Parlak", tagColor: "bg-blue-500" },
+                { id: 2, name: "Altın Küre", price: 500, color: 0xffd700, metalness: 1.0, roughness: 0.1, emissive: 0x000000, owned: false, tag: "Değerli", tagColor: "bg-yellow-500" },
+                { id: 3, name: "Krom Çelik", price: 800, color: 0xffffff, metalness: 0.9, roughness: 0.05, emissive: 0x000000, owned: false, tag: "Ağır", tagColor: "bg-slate-400" },
+                { id: 4, name: "Zehirli Yeşil", price: 1000, color: 0x39ff14, metalness: 0.3, roughness: 0.4, emissive: 0x115500, owned: false, tag: "Radyoaktif", tagColor: "bg-green-500" },
+                { id: 5, name: "Karanlık Madde", price: 2000, color: 0x111111, metalness: 0.8, roughness: 0.2, emissive: 0x220022, owned: false, tag: "Gizemli", tagColor: "bg-purple-700" },
+                { id: 6, name: "Lav Topu", price: 3500, color: 0xff3300, metalness: 0.1, roughness: 0.8, emissive: 0xaa1100, owned: false, tag: "Yakıcı", tagColor: "bg-red-600" },
+                { id: 7, name: "Buz Küresi", price: 5000, color: 0x88ccff, metalness: 0.9, roughness: 0.0, emissive: 0x113355, owned: false, tag: "Dondurucu", tagColor: "bg-cyan-500" }
+            ];
+
+            const AudioSys = {
+                ctx: null,
+                init: function() {
+                    if (!this.ctx) {
+                        const AudioContext = window.AudioContext || window.webkitAudioContext;
+                        this.ctx = new AudioContext();
+                    }
+                    if(this.ctx.state === 'suspended') this.ctx.resume();
+                },
+                playBounce: function() {
+                    if (!GAME.settings.sound || !this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gainNode = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(600, this.ctx.currentTime + 0.1);
+                    const vol = GAME.settings.volume * 0.3;
+                    gainNode.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+                    osc.connect(gainNode);
+                    gainNode.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.1);
+                },
+                playBreak: function() {
+                    if (!GAME.settings.sound || !this.ctx) return;
+                    const bufferSize = this.ctx.sampleRate * 0.2; 
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(1000, this.ctx.currentTime);
+                    filter.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.2);
+                    const gainNode = this.ctx.createGain();
+                    const vol = GAME.settings.volume * 0.5;
+                    gainNode.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+                    noise.connect(filter);
+                    filter.connect(gainNode);
+                    gainNode.connect(this.ctx.destination);
+                    noise.start();
+                },
+                playGameOver: function() {
+                    if (!GAME.settings.sound || !this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gainNode = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 0.5);
+                    const vol = GAME.settings.volume * 0.3;
+                    gainNode.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gainNode.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.5);
+                    osc.connect(gainNode);
+                    gainNode.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.5);
+                },
+                playWin: function() {
+                    if (!GAME.settings.sound || !this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gainNode = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                    osc.frequency.setValueAtTime(600, this.ctx.currentTime + 0.1);
+                    osc.frequency.setValueAtTime(800, this.ctx.currentTime + 0.2);
+                    const vol = GAME.settings.volume * 0.2;
+                    gainNode.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gainNode.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.4);
+                    osc.connect(gainNode);
+                    gainNode.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.4);
+                }
+            };
+
+            const canvas = document.getElementById('game-canvas');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 20, 50);
+
+            const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 5, 12);
+            camera.lookAt(0, 0, 0);
+
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); 
+            renderer.shadowMap.enabled = GAME.settings.shadows;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.top = 20;
+            dirLight.shadow.camera.bottom = -20;
+            dirLight.shadow.camera.left = -20;
+            dirLight.shadow.camera.right = 20;
+            dirLight.shadow.camera.near = 0.1;
+            dirLight.shadow.camera.far = 50;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            let ball, towerGroup, centerPole;
+            let layers = [];
+            let particles = [];
+            let ballVelocityY = 0;
+            let currentLayerIndex = 0;
+            let towerRotationSpeed = 0.02;
+
+            const ballGeo = new THREE.SphereGeometry(GAME.physics.ballRadius, 32, 32);
+            const ballMat = new THREE.MeshStandardMaterial({ 
+                color: SKINS[GAME.equippedSkin].color,
+                metalness: SKINS[GAME.equippedSkin].metalness,
+                roughness: SKINS[GAME.equippedSkin].roughness
+            });
+            ball = new THREE.Mesh(ballGeo, ballMat);
+            ball.castShadow = true;
+            ball.position.set(0, 0, 3.5); 
+            scene.add(ball);
+
+            function generateLevel(levelNum) {
+                if (towerGroup) scene.remove(towerGroup);
+                layers = [];
+                currentLayerIndex = 0;
+                
+                towerGroup = new THREE.Group();
+                scene.add(towerGroup);
+
+                const paletteIndex = (levelNum - 1) % GAME.colors.palettes.length;
+                const safeColor1 = GAME.colors.palettes[paletteIndex][0];
+                const safeColor2 = GAME.colors.palettes[paletteIndex][1];
+                scene.background.setHex(safeColor2);
+                scene.fog.color.setHex(safeColor2);
+
+                const totalLayers = 20 + Math.min(levelNum * 5, 80);
+                towerRotationSpeed = 0.015 + (levelNum * 0.001); 
+                
+                const poleHeight = totalLayers * (GAME.physics.platformHeight + GAME.physics.platformGap) + 5;
+                const poleGeo = new THREE.CylinderGeometry(1.5, 1.5, poleHeight, 32);
+                const poleMat = new THREE.MeshStandardMaterial({ color: GAME.colors.pole, metalness: 0.3, roughness: 0.7 });
+                centerPole = new THREE.Mesh(poleGeo, poleMat);
+                centerPole.position.y = -poleHeight/2 + 2;
+                centerPole.castShadow = true;
+                centerPole.receiveShadow = true;
+                towerGroup.add(centerPole);
+
+                const segmentsPerLayer = 12;
+                const thetaLength = (Math.PI * 2) / segmentsPerLayer;
+                const cylinderGeo = new THREE.CylinderGeometry(4, 4, GAME.physics.platformHeight, 32, 1, false, 0, thetaLength);
+
+                for (let i = 0; i < totalLayers; i++) {
+                    const layerY = -i * (GAME.physics.platformHeight + GAME.physics.platformGap);
+                    const layerObj = { y: layerY, segments: [], isBroken: false, isFinish: i === totalLayers - 1 };
+                    const layerGroup = new THREE.Group();
+                    layerGroup.position.y = layerY;
+                    
+                    // İYİLEŞTİRME: Seviye 1'de siyah alanlar azaltıldı, oyun çok daha adil
+                    let numDanger = 0;
+                    if (!layerObj.isFinish && i > 0) {
+                        if (levelNum === 1) {
+                            numDanger = Math.random() > 0.5 ? 1 : 2; // Seviye 1'de sadece 1 veya 2 tehlike alanı
+                        } else {
+                            numDanger = 2 + Math.floor(Math.random() * (Math.min(levelNum, 5))); 
+                        }
+                    }
+
+                    let dangerIndices = [];
+                    while(dangerIndices.length < numDanger) {
+                        let r = Math.floor(Math.random() * segmentsPerLayer);
+                        if (!dangerIndices.includes(r)) dangerIndices.push(r);
+                    }
+
+                    for (let s = 0; s < segmentsPerLayer; s++) {
+                        let isDanger = dangerIndices.includes(s) && !layerObj.isFinish && i > 0;
+                        let mat;
+                        if (layerObj.isFinish) mat = new THREE.MeshStandardMaterial({ color: 0x00ff00, metalness: 0.5, roughness: 0.2 }); 
+                        else if (isDanger) mat = new THREE.MeshStandardMaterial({ color: GAME.colors.danger, roughness: 0.9, metalness: 0.1 });
+                        else mat = new THREE.MeshStandardMaterial({ color: s % 2 === 0 ? safeColor1 : safeColor2, roughness: 0.4, metalness: 0.1 });
+
+                        const mesh = new THREE.Mesh(cylinderGeo, mat);
+                        mesh.rotation.y = s * thetaLength;
+                        mesh.castShadow = true;
+                        mesh.receiveShadow = true;
+                        
+                        layerGroup.add(mesh);
+                        layerObj.segments.push({ mesh: mesh, isDanger: isDanger, angleStart: s * thetaLength, angleEnd: (s + 1) * thetaLength });
+                    }
+                    towerGroup.add(layerGroup);
+                    layerObj.group = layerGroup;
+                    layers.push(layerObj);
+                }
+
+                ball.position.y = layers[0].y + GAME.physics.ballRadius + GAME.physics.platformHeight/2 + 0.1;
+                ballVelocityY = 0;
+                updateCamera();
+            }
+
+            const particleGeo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+            function spawnParticles(layerGroup, safeColorMat) {
+                if (!GAME.settings.particles) {
+                    layerGroup.visible = false;
+                    return;
+                }
+                layerGroup.visible = false;
+                const count = 15;
+                for(let i=0; i<count; i++) {
+                    const p = new THREE.Mesh(particleGeo, safeColorMat);
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = 2 + Math.random() * 2;
+                    p.position.set(Math.cos(angle) * radius, layerGroup.position.y, Math.sin(angle) * radius);
+                    p.userData.velocity = new THREE.Vector3(Math.cos(angle) * (2 + Math.random() * 5), 2 + Math.random() * 5, Math.sin(angle) * (2 + Math.random() * 5));
+                    p.userData.rotSpeed = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+                    p.userData.life = 1.0; 
+                    scene.add(p);
+                    particles.push(p);
+                }
+            }
+
+            function updateParticles(dt) {
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    let p = particles[i];
+                    p.userData.life -= dt;
+                    if (p.userData.life <= 0) {
+                        scene.remove(p);
+                        particles.splice(i, 1);
+                        continue;
+                    }
+                    p.userData.velocity.y += GAME.physics.gravity * dt;
+                    p.position.addScaledVector(p.userData.velocity, dt);
+                    p.rotation.x += p.userData.rotSpeed.x;
+                    p.rotation.y += p.userData.rotSpeed.y;
+                    p.rotation.z += p.userData.rotSpeed.z;
+                    const scale = p.userData.life;
+                    p.scale.set(scale, scale, scale);
+                }
+            }
+
+            function updateCamera() {
+                const targetY = ball.position.y + 4;
+                camera.position.y += (targetY - camera.position.y) * 0.1;
+                camera.lookAt(0, ball.position.y - 2, 0);
+            }
+
+            function onPointerDown(e) {
+                if (e.target.closest('button') || e.target.closest('.prevent-game-start')) {
+                    return; 
+                }
+
+                if (GAME.state === STATE.MENU) {
+                    const shopMenu = document.getElementById('menu-shop');
+                    const settingsMenu = document.getElementById('menu-settings');
+                    if (!shopMenu.classList.contains('hidden') || !settingsMenu.classList.contains('hidden')) {
+                        return;
+                    }
+                    startGame();
+                    return;
+                }
+                
+                if (GAME.state === STATE.PLAYING) {
+                    GAME.isSmashing = true;
+                    AudioSys.init(); 
+                }
+            }
+            
+            function onPointerUp(e) {
+                GAME.isSmashing = false;
+            }
+
+            window.addEventListener('mousedown', onPointerDown);
+            window.addEventListener('touchstart', (e) => {
+                if (e.touches.length > 0) {
+                    onPointerDown({ target: e.touches[0].target, closest: (sel) => e.target.closest(sel) });
+                }
+            }, {passive: false});
+            
+            window.addEventListener('mouseup', onPointerUp);
+            window.addEventListener('touchend', onPointerUp);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            function startGame() {
+                GAME.state = STATE.PLAYING;
+                GAME.score = 0;
+                GAME.earnedCoinsThisRound = 0;
+                updateHUD();
+                
+                document.getElementById('menu-main').classList.add('hidden');
+                document.getElementById('hud').classList.remove('hidden');
+                document.getElementById('menu-result').classList.add('hidden');
+                
+                generateLevel(GAME.level);
+            }
+
+            function gameOver(isWin) {
+                GAME.state = isWin ? STATE.LEVEL_COMPLETE : STATE.GAMEOVER;
+                GAME.isSmashing = false;
+                
+                document.getElementById('hud').classList.add('hidden');
+                const resultMenu = document.getElementById('menu-result');
+                resultMenu.classList.remove('hidden');
+                
+                const title = document.getElementById('result-title');
+                const btn = document.getElementById('btn-continue');
+                
+                document.getElementById('result-score').innerText = GAME.score;
+                document.getElementById('result-earned-coins').innerText = GAME.earnedCoinsThisRound;
+                
+                if (isWin) {
+                    AudioSys.playWin();
+                    title.innerText = "SEVİYE TAMAM!";
+                    title.className = "text-5xl font-black text-green-400 mb-2 drop-shadow-lg";
+                    btn.innerText = "Sıradaki Seviye";
+                    btn.className = "bg-gradient-to-r from-green-500 to-green-700 text-white text-2xl font-bold py-4 px-12 rounded-full shadow-[0_0_20px_rgba(34,197,94,0.6)] border-2 border-white/20 hover:scale-105 transition-transform mb-4";
+                    GAME.level++;
+                } else {
+                    AudioSys.playGameOver();
+                    title.innerText = "YANDIN!";
+                    title.className = "text-5xl font-black text-red-500 mb-2 drop-shadow-lg";
+                    btn.innerText = "Tekrar Dene";
+                    btn.className = "bg-gradient-to-r from-red-500 to-red-700 text-white text-2xl font-bold py-4 px-12 rounded-full shadow-[0_0_20px_rgba(239,68,68,0.6)] border-2 border-white/20 hover:scale-105 transition-transform mb-4";
+                }
+            }
+
+            function updateHUD() {
+                document.getElementById('hud-score').innerText = `Puan: ${GAME.score}`;
+                document.getElementById('hud-level').innerText = GAME.level;
+                document.getElementById('hud-coins').innerText = GAME.coins;
+                document.getElementById('shop-coins').innerText = GAME.coins;
+            }
+
+            function addCoin(amount) {
+                GAME.coins += amount;
+                GAME.earnedCoinsThisRound += amount;
+                updateHUD();
+            }
+
+            const clock = new THREE.Clock();
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const dt = Math.min(clock.getDelta(), 0.1); 
+
+                if (GAME.state === STATE.PLAYING) {
+                    if (towerGroup) towerGroup.rotation.y += towerRotationSpeed;
+
+                    if (GAME.isSmashing) ballVelocityY = GAME.physics.smashSpeed;
+                    else ballVelocityY += GAME.physics.gravity * dt;
+
+                    ball.position.y += ballVelocityY * dt;
+
+                    if (currentLayerIndex < layers.length) {
+                        const targetLayer = layers[currentLayerIndex];
+                        const layerTopY = targetLayer.y + GAME.physics.platformHeight / 2;
+
+                        if (ball.position.y - GAME.physics.ballRadius <= layerTopY) {
+                            
+                            // KRİTİK DÜZELTME: Açı hesaplaması kule dönüş hızı yönüne göre tamamen senkronize edildi.
+                            // Top tam olarak Z ekseninde durduğundan (0, 0, 3.5), kule geometrisinin topa denk gelen açısını net buluyoruz.
+                            let angle = (-towerGroup.rotation.y) % (Math.PI * 2);
+                            if (angle < 0) angle += Math.PI * 2;
+
+                            let hitSegment = null;
+                            const totalSegments = targetLayer.segments.length;
+                            
+                            // Oyuncu lehine 0.05 radyanlık küçük bir tolerans/esneklik payı
+                            const tolerance = 0.05; 
+
+                            for (let seg of targetLayer.segments) {
+                                if (angle >= (seg.angleStart - tolerance) && angle <= (seg.angleEnd + tolerance)) { 
+                                    hitSegment = seg; 
+                                    break; 
+                                }
+                            }
+
+                            if (GAME.isSmashing) {
+                                if (targetLayer.isFinish) {
+                                    gameOver(true);
+                                } else if (hitSegment && hitSegment.isDanger) {
+                                    ball.position.y = layerTopY + GAME.physics.ballRadius; 
+                                    spawnParticles(targetLayer.group, hitSegment.mesh.material); 
+                                    gameOver(false);
+                                } else {
+                                    AudioSys.playBreak();
+                                    targetLayer.isBroken = true;
+                                    spawnParticles(targetLayer.group, hitSegment ? hitSegment.mesh.material : null);
+                                    
+                                    GAME.score += 10;
+                                    if (Math.random() > 0.7) addCoin(1); 
+                                    else updateHUD();
+                                    
+                                    currentLayerIndex++;
+                                }
+                            } else {
+                                ball.position.y = layerTopY + GAME.physics.ballRadius;
+                                ballVelocityY = GAME.physics.bounceSpeed;
+                                AudioSys.playBounce();
+                            }
+                        }
+                    }
+                    updateCamera();
+                } else if (GAME.state === STATE.MENU) {
+                    if (towerGroup) towerGroup.rotation.y += towerRotationSpeed * 0.5;
+                }
+
+                updateParticles(dt);
+                renderer.render(scene, camera);
+            }
+
+            // --- UI INTERACTIONS ---
+            document.getElementById('btn-play').addEventListener('click', startGame);
+            document.getElementById('btn-continue').addEventListener('click', startGame);
+            document.getElementById('btn-home').addEventListener('click', () => {
+                GAME.state = STATE.MENU;
+                document.getElementById('menu-result').classList.add('hidden');
+                document.getElementById('menu-main').classList.remove('hidden');
+                generateLevel(GAME.level); 
+            });
+
+            document.getElementById('btn-shop').addEventListener('click', () => {
+                GAME.state = STATE.SHOP;
+                document.getElementById('menu-shop').classList.remove('hidden');
+                renderShop();
+            });
+            document.getElementById('btn-close-shop').addEventListener('click', () => {
+                GAME.state = STATE.MENU;
+                document.getElementById('menu-shop').classList.add('hidden');
+            });
+
+            function renderShop() {
+                const container = document.getElementById('shop-items');
+                container.innerHTML = '';
+                document.getElementById('shop-coins').innerText = GAME.coins;
+
+                SKINS.forEach((skin, index) => {
+                    const itemDiv = document.createElement('div');
+                    const isEquipped = GAME.equippedSkin === index;
+                    
+                    itemDiv.className = `bg-white/10 rounded-3xl p-5 flex flex-col items-center justify-between border-4 transition-all duration-300 ${isEquipped ? 'border-green-400 scale-105 shadow-[0_0_20px_rgba(74,222,128,0.4)]' : 'border-transparent hover:bg-white/20'}`;
+                    
+                    let ballStyle = `background-color: #${skin.color.toString(16).padStart(6, '0')};`;
+                    if (skin.emissive && skin.emissive !== 0) {
+                        ballStyle += `box-shadow: 0 0 20px #${skin.emissive.toString(16).padStart(6, '0')};`;
+                    }
+                    
+                    let actionHTML = '';
+                    if (isEquipped) {
+                        actionHTML = `<button disabled class="mt-4 w-full bg-gradient-to-r from-green-500 to-green-600 text-white font-black py-3 rounded-xl shadow-lg cursor-default border-2 border-green-400">KUŞANILDI</button>`;
+                    } else if (skin.owned) {
+                        actionHTML = `<button onclick="equipSkin(${index})" class="mt-4 w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg transition-transform hover:scale-105">KUŞAN</button>`;
+                    } else {
+                        const canAfford = GAME.coins >= skin.price;
+                        actionHTML = `<button onclick="buySkin(${index})" class="mt-4 w-full ${canAfford ? 'bg-gradient-to-r from-yellow-500 to-orange-500 hover:scale-105' : 'bg-gray-600 opacity-50 cursor-not-allowed'} text-white font-black py-3 rounded-xl shadow-lg transition-all flex justify-center items-center gap-2">
+                            ${skin.price} <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>
+                        </button>`;
+                    }
+
+                    itemDiv.innerHTML = `
+                        <div class="${skin.tagColor} text-white text-[10px] font-black px-2 py-1 rounded-full absolute -ml-24 -mt-2 uppercase tracking-wider">${skin.tag}</div>
+                        <div class="w-20 h-20 rounded-full mb-4 relative" style="${ballStyle} background-image: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.6), transparent);"></div>
+                        <h3 class="text-white font-black text-center text-lg leading-tight mb-1">${skin.name}</h3>
+                        ${actionHTML}
+                    `;
+                    container.appendChild(itemDiv);
+                });
+            }
+
+            window.equipSkin = function(index) {
+                GAME.equippedSkin = index;
+                ball.material.color.setHex(SKINS[index].color);
+                ball.material.metalness = SKINS[index].metalness;
+                ball.material.roughness = SKINS[index].roughness;
+                if(SKINS[index].emissive) ball.material.emissive.setHex(SKINS[index].emissive);
+                else ball.material.emissive.setHex(0x000000);
+                renderShop();
+            };
+
+            window.buySkin = function(index) {
+                const skin = SKINS[index];
+                if (GAME.coins >= skin.price && !skin.owned) {
+                    GAME.coins -= skin.price;
+                    skin.owned = true;
+                    updateHUD();
+                    equipSkin(index); 
+                }
+            };
+
+            document.getElementById('btn-settings').addEventListener('click', () => {
+                GAME.state = STATE.SETTINGS;
+                document.getElementById('menu-settings').classList.remove('hidden');
+            });
+            document.getElementById('btn-close-settings').addEventListener('click', () => {
+                GAME.state = STATE.MENU;
+                document.getElementById('menu-settings').classList.add('hidden');
+            });
+
+            const sliderVolume = document.getElementById('slider-volume');
+            const volumeVal = document.getElementById('volume-val');
+            sliderVolume.addEventListener('input', (e) => {
+                const val = e.target.value;
+                GAME.settings.volume = val / 100;
+                volumeVal.innerText = `%${val}`;
+            });
+
+            document.getElementById('toggle-sound').addEventListener('change', (e) => {
+                GAME.settings.sound = e.target.checked;
+                sliderVolume.disabled = !GAME.settings.sound; 
+                if(!GAME.settings.sound) sliderVolume.style.opacity = '0.5';
+                else sliderVolume.style.opacity = '1';
+            });
+            document.getElementById('toggle-shadows').addEventListener('change', (e) => {
+                GAME.settings.shadows = e.target.checked;
+                renderer.shadowMap.enabled = GAME.settings.shadows;
+                scene.traverse(function (child) {
+                    if (child.isMesh) { child.castShadow = GAME.settings.shadows; child.receiveShadow = GAME.settings.shadows; }
+                });
+            });
+            document.getElementById('toggle-particles').addEventListener('change', (e) => {
+                GAME.settings.particles = e.target.checked;
+            });
+
+            generateLevel(GAME.level);
+            animate();
+        };
+    </script>
+</body>
+</html>
